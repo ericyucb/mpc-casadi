@@ -131,3 +131,4 @@ outside of [office hours](https://docs.google.com/spreadsheets/d/1ifnzajpgu3X9_j
 - [Purdue SigBots](https://wiki.purduesigbots.com/software/control-algorithms) has a nice wiki.
 - [WPIlib](https://docs.wpilib.org/en/stable/docs/software/advanced-controls/state-space/index.html) may be familiar to you and has a good controls primer.
 # mpc-casadi
+# mpc-casadi

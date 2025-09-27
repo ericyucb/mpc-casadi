@@ -1,135 +1,193 @@
-> [!NOTE]
-> I have made changes to the code as of 4:45pm on 9/10. I don't anticipate any further code changes, but I will be updating the readme with more resources and information regularly.
+# FEB Autonomous Vehicle Control Project
 
-# FEB Autonomous Recruitment Project
+A Model Predictive Control (MPC) implementation for autonomous vehicle path following using CasADi optimization framework.
 
-The goal of this project is to design and implement something to drive a car around a track while avoiding cones.
+## Overview
 
-More specifically, you must write a function that takes in a single argument (the state of the car) $[x \, y \, \phi \, v \, \theta ]$ and returns a single control command $[a \, \dot{\theta}]$.
+This project implements an MPC controller for autonomous vehicle navigation on a racetrack with cone boundaries. The controller uses a bicycle kinematic model and optimizes control inputs to follow a centerline reference path while respecting vehicle constraints.
 
-These variables represent the following quantities:
-- $x$ and $y$ are the position of the car, in meters.
-- $\phi$ is the heading of the car, in radians (zero is pointing directly left)
-- $v$ is the velocity of the car, in meters per second.
-- $\theta$ is the angle of the front wheels, in radians.
-- $a$ is the requested acceleration for the car. Think of this more as the normalized force $\frac{F}{m}$ - the car is subject to aerodynamic drag and will not keep accelerating infinitely.
-- $\dot{\theta}$ is the time derivative of the steering angle $\theta$. it is a control input. We assume that the steer-by-wire system can acheive high accelerations here, so we don't need to worry about changing this value quickly.
+## Features
 
-There are also the following constraints:
+- **Model Predictive Control (MPC)**: 18-step prediction horizon with CasADi optimization
+- **Bicycle Kinematic Model**: Realistic vehicle dynamics with steering and acceleration constraints
+- **Centerline Following**: Dynamic reference generation based on closest centerline points
+- **Collision Detection**: Built-in cone collision and slip detection
+- **Visualization**: Real-time animation and plotting of vehicle trajectory
+- **Conditional Cost Function**: Only penalizes tracking errors when distance exceeds threshold
 
-| variable       | lower bound | upper bound |
-| -------------- | ----------- | ----------- |
-| $\theta$       | -0.7        | 0.7         |
-| $\dot{\theta}$ | -1.0        | 1.0         |
-| $a$            | 10          | -4          |
-
-The only other important numbers that you do not get to choose are:
-- the wheelbase (distance between front and rear wheels) is 1.58 meters.
-- the maximum acceleration the car can handle (in $x$ and $y$ combined) is 12 meters per second per second.
-- the outer geometry of the car is a convex polygon with vertices accesible through the `Simulator.car_vertices` property.
-
-## Implementation
-
-Please write your implementation in the `controller` method of `main.py`. You may read or modify anything you want in `simulator.py` for development but make sure your code works with the original simulator class before submission.
-
-Provided in `simulator.py` is the `Simulator` class, which has:
-- some basic visualization utilities (`.plot()` and `.animate()`)
-- the variable bounds (`.steering_limits`, `.lbu`, and `.ubu`)
-- the car outline vertices (`.car_vertices`)
-- `.get_results` to see how the simulation went
-- `.run()` to run the simulation.
-- a bunch of other things.
-
-You can also get the centerline of the track, parameterized by distance (in meters), using the `centerline` function:
-```
->>> help(centerline)
-Help on vectorize in module numpy:
-
-<lambda> = <numpy.vectorize object>
-    get track centerline at distance `x` from the start.
-    
-    Args:
-        x (float or array-like): distance along centerline to get.
-    
-    Returns:
-        array: shape (2,) if `x` is a float or (N, 2) if `x` is an array-like of length N.
->>> 
-```
-
-In general, feel free to use any provided functions/properties that don't start with an underscore.
-
-In order to run this simulation, you'll need to install `casadi`, `matplotlib`, and `numpy`.
-All can be installed with `pip` (ie, `pip install casadi matplotlib numpy`)
-
-We recommend you fork this repo and develop your code there (so you can keep history with git/github), but you do not need to. You can just clone this repo or download the .zip file and work locally.
-
-### Other Options
-If you don't want to run anything locally (if you don't have python, or there's something funny with your default C compiler, or any other reason), this code works in google colab and on the OCF
-
-#### OCF
-
-You can use the vscode remote ssh plugin to use vscode on the OCF's ssh server. Make an account and connect.
-You can then clone the repo and work as normal. You may have to `pip install --upgrade matplotlib casadi`.
-Viewing the animation likely won't work but you can save it to a file with `sim.animate(save=True)` and view that.
-
-#### Colab
-
-Just make a new notebook and add the following as the first cell:
+## Project Structure
 
 ```
-!pip install casadi
-!git clone git@github.com:FEBAutonomous/control-recruitment-project.git
+feb_project/
+├── main.py              # Main MPC controller implementation
+├── simulator.py         # Vehicle simulation and visualization
+├── assets/              # Track data and vehicle parameters
+│   ├── cline_func.c     # Centerline function (C code)
+│   ├── a_mat.npy        # Collision detection matrix A
+│   ├── b_mat.npy        # Collision detection vector b
+│   ├── left.npy         # Left cone positions
+│   ├── right.npy        # Right cone positions
+│   └── pts_mat.npy      # Vehicle outline points
+├── venv/                # Python virtual environment
+└── README.md            # This file
 ```
 
-Then you can copy the contents of `main.py` in: 
+## Dependencies
+
+- Python 3.10+
+- NumPy
+- Matplotlib
+- CasADi (optimization framework)
+- C compiler (for CasADi external functions)
+
+## Installation
+
+1. Clone the repository:
+```bash
+git clone <repository-url>
+cd feb_project
+```
+
+2. Create and activate virtual environment:
+```bash
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+```
+
+3. Install dependencies:
+```bash
+pip install numpy matplotlib casadi
+```
+
+## Usage
+
+### Running the Simulation
+
+```bash
+python main.py
+```
+
+This will:
+1. Initialize the MPC controller
+2. Run a 20-second simulation
+3. Display an animated visualization of the vehicle following the track
+
+### Key Components
+
+#### MPC Controller (`main.py`)
+
+The controller implements:
+- **State variables**: [x, y, heading, velocity, steering_angle]
+- **Control variables**: [acceleration, steering_rate]
+- **Constraints**: 
+  - Steering angle: ±0.7 rad
+  - Acceleration: -10 to 4 m/s²
+  - Steering rate: ±1 rad/s
+- **Cost function**: 
+  - Control smoothness penalty
+  - Position tracking error (with distance threshold)
+  - Final position error
+
+#### Vehicle Model
+
+The bicycle kinematic model includes:
+- Position dynamics: ẋ = v·cos(θ), ẏ = v·sin(θ)
+- Heading dynamics: θ̇ = v·tan(δ)/L
+- Velocity dynamics: v̇ = a
+- Steering dynamics: δ̇ = δ̇
+
+Where L = 1.58m is the wheelbase.
+
+#### Conditional Cost Function
+
+The controller uses a conditional cost function that only penalizes tracking errors when the distance from the reference exceeds a threshold (4 meters by default). This allows for more flexible path following while still maintaining safety.
+
+## Configuration
+
+### MPC Parameters
+
+You can modify these parameters in `main.py`:
 
 ```python
-import numpy as np
-from simulator import Simulator, centerline
-
-sim = Simulator()
-
-def controller(x):
-    """
-    <docstring excluded for brevity>
-    """
-    ...
-
-sim.set_controller(controller)
-sim.run()
-sim.animate()
-sim.plot()
+N = 18                    # Prediction horizon
+Q1 = ca.diag([1, 1])      # Control smoothness weights
+Q2 = ca.diag([10, 10])    # Position tracking weights
+threshold = 4.0           # Distance threshold for cost penalty
 ```
 
-I'm not sure if `sim.animate()` will work in colab, but if it doesn't, you can just pass `sim.animate(save=True)` and look at the resulting gif.
+### Simulation Parameters
 
+Modify simulation duration in `main.py`:
+```python
+sim.run(tf=20)  # Run for 20 seconds
+```
 
+## Visualization
 
-## Presentation & Submission
+The simulator provides two visualization modes:
 
-When you present your project, you will have roughly 10-15 minutes to showcase everything you've done in just these two weeks (please do not show us anything not directly related to this project). The goal is to show:
-- *why* you did what you did
-- what you learned
-- what problems you encountered and how you solved them
+1. **Animation**: Real-time vehicle movement with collision detection
+2. **Plots**: Time series of states and controls with crash/slip indicators
 
-Whatever medium you think is best for this is fine; we're not particularly concerned about your graphic design or presentation skills beyond what is needed to communicate the core ideas here.
+## Algorithm Details
 
-You will also submit a zip file of your finalized code.
+### Reference Generation
 
+1. Find the closest centerline point to current vehicle position
+2. Generate a reference trajectory of N+1 points ahead
+3. Use modulo arithmetic to wrap around the track
 
-## Resources
-outside of [office hours](https://docs.google.com/spreadsheets/d/1ifnzajpgu3X9_jV493kc64A2R6CjR8UqbLQ9SasroNY/edit?gid=1214868707#gid=1214868707), here are a couple resources to give various bits of background on controls:
+### Optimization
 
-- The Matlab control videos provide a very good introduction to the idea of control and control theory. 
-  - [control intro](https://youtu.be/lBC1nEq0_nk?si=m6OHT0HWrKCxY3qO)
-  - [PID controller](https://www.youtube.com/watch?v=wkfEZmsQqiA)
-  - [LQR controller](https://www.youtube.com/watch?v=E_RDCFOlJx4)
-  - [intro to state space](https://www.youtube.com/watch?v=hpeKrMG-WP0)
-  - [practical controls](https://www.youtube.com/watch?v=ApMz1-MK9IQ)
-- Steve Brunton's [control bootcamp](https://youtube.com/playlist?list=PLMrJAkhIeNNR20Mz-VpzgfQs5zrYi085m&si=FHHTSASSBPVFrT2r) is very good for getting the mathematical foundations of control theory. It's a very long playlist and I don't recommend watching all of it (because it gets way more advanced that you need for this), but if you watch videos 1-6 as well as 12 and 13, it should really help you understand any control literature you read.
-- [Intro to Robot Motion: Theory, Algorithms, and Implementations](https://reid.xz.ax/swbible) is way too long and in depth, but appendix J is a good primer on linear control.
-- [Purdue SigBots](https://wiki.purduesigbots.com/software/control-algorithms) has a nice wiki.
-- [WPIlib](https://docs.wpilib.org/en/stable/docs/software/advanced-controls/state-space/index.html) may be familiar to you and has a good controls primer.
-# mpc-casadi
-# mpc-casadi
-# mpc-casadi
+The MPC solves the following optimization problem at each time step:
+
+```
+minimize: Σ(control_smoothness_cost + conditional_tracking_cost)
+subject to:
+  - Vehicle dynamics constraints
+  - State bounds (steering angle limits)
+  - Control bounds (acceleration, steering rate limits)
+  - Initial state constraint
+```
+
+### Collision Detection
+
+The simulator checks for:
+- **Cone collisions**: Using linear inequality constraints (A·R(-θ)·(cones - pos) < b)
+- **Slip conditions**: When net acceleration exceeds friction limits (>12 m/s²)
+
+## Performance
+
+The controller runs at 20Hz (50ms time step) and typically solves the optimization problem in real-time using the IPOPT solver.
+
+## Troubleshooting
+
+### Common Issues
+
+1. **CasADi compilation errors**: Ensure you have a C compiler installed
+2. **Solver failures**: Try adjusting the cost function weights or constraints
+3. **Collision detection**: Check that the vehicle outline and collision matrices are properly loaded
+
+### Debug Mode
+
+The controller includes debug output showing:
+- Target reference points
+- Current vehicle position
+- Optimal control solutions
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test thoroughly
+5. Submit a pull request
+
+## License
+
+This project is part of the FEB Autonomous recruitment challenge.
+
+## Acknowledgments
+
+- CasADi optimization framework
+- FEB Autonomous for providing the simulation environment
